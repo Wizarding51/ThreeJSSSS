@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spider Fidget Spinner • Three.js</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ui-panel">
+      <h1>Spider Fidget Spinner</h1>
+      <label for="speedRange">Spin Speed: <span id="speedValue">3.0</span> rad/s</label>
+      <input id="speedRange" type="range" min="0" max="20" step="0.1" value="3" />
+
+      <div class="button-row">
+        <button id="toggleSpin">Pause Spin</button>
+        <button id="resetView">Reset View</button>
+      </div>
+
+      <p class="hint">Drag to orbit • Scroll to zoom • Right-drag to pan.</p>
+    </div>
+
+    <canvas id="spinnerCanvas"></canvas>
+
+    <script type="module">
+      import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+      import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/controls/OrbitControls.js';
+
+      const canvas = document.getElementById('spinnerCanvas');
+      const speedRange = document.getElementById('speedRange');
+      const speedValue = document.getElementById('speedValue');
+      const toggleSpinButton = document.getElementById('toggleSpin');
+      const resetViewButton = document.getElementById('resetView');
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f1116);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 4, 9);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 4;
+      controls.maxDistance = 20;
+      controls.target.set(0, 0.4, 0);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      keyLight.position.set(5, 8, 6);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x88aaff, 0.7);
+      rimLight.position.set(-6, 3, -7);
+      scene.add(rimLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(12, 64),
+        new THREE.MeshStandardMaterial({ color: 0x1a1f2b, roughness: 0.95, metalness: 0.05 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -1.25;
+      scene.add(ground);
+
+      const spinner = new THREE.Group();
+      scene.add(spinner);
+
+      const metalMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0xbfc8d9,
+        metalness: 0.9,
+        roughness: 0.25,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.2,
+      });
+
+      const accentMaterial = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.5,
+        metalness: 0.65,
+      });
+
+      // center hub
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.75, 64), metalMaterial);
+      hub.rotation.x = Math.PI / 2;
+      spinner.add(hub);
+
+      const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.1, 24, 64), accentMaterial);
+      coreRing.rotation.x = Math.PI / 2;
+      spinner.add(coreRing);
+
+      // spider-like arms
+      const armGroup = new THREE.Group();
+      spinner.add(armGroup);
+
+      function createArm() {
+        const arm = new THREE.Group();
+
+        const armBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 2.8, 12, 24), metalMaterial);
+        armBar.rotation.z = Math.PI / 2;
+        armBar.position.x = 1.95;
+        arm.add(armBar);
+
+        const leg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.95, 8, 16), accentMaterial);
+        leg1.rotation.z = Math.PI / 3;
+        leg1.position.set(0.95, 0.32, 0.12);
+        arm.add(leg1);
+
+        const leg2 = leg1.clone();
+        leg2.position.set(0.95, -0.32, -0.12);
+        leg2.rotation.z = -Math.PI / 3;
+        arm.add(leg2);
+
+        const endWeight = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.66, 40), accentMaterial);
+        endWeight.position.set(3.46, 0, 0);
+        endWeight.rotation.x = Math.PI / 2;
+        arm.add(endWeight);
+
+        const bearing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.1, 24, 44), metalMaterial);
+        bearing.position.set(3.46, 0, 0);
+        bearing.rotation.y = Math.PI / 2;
+        arm.add(bearing);
+
+        return arm;
+      }
+
+      for (let i = 0; i < 3; i += 1) {
+        const arm = createArm();
+        arm.rotation.z = (i / 3) * Math.PI * 2;
+        armGroup.add(arm);
+      }
+
+      // top decal using reference texture
+      const decalGeo = new THREE.CircleGeometry(1.05, 64);
+      const decalMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        transparent: true,
+        roughness: 0.7,
+        metalness: 0.1,
+      });
+      const decal = new THREE.Mesh(decalGeo, decalMat);
+      decal.position.z = 0.39;
+      spinner.add(decal);
+
+      function makeFallbackSpiderTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.translate(256, 256);
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+
+        for (let i = 0; i < 4; i += 1) {
+          ctx.save();
+          ctx.rotate((i * Math.PI) / 4);
+          ctx.beginPath();
+          ctx.moveTo(-160, -55);
+          ctx.quadraticCurveTo(-90, -15, -20, 5);
+          ctx.moveTo(-160, 55);
+          ctx.quadraticCurveTo(-90, 15, -20, -5);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(0, 12, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -44, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        const texture = new THREE.CanvasTexture(c);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        return texture;
+      }
+
+      const fallbackTexture = makeFallbackSpiderTexture();
+      decalMat.map = fallbackTexture;
+      decalMat.needsUpdate = true;
+
+      new THREE.TextureLoader().load(
+        './spiderfs.webp',
+        (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          decalMat.map = texture;
+          decalMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // keep fallback canvas texture
+        }
+      );
+
+      const clock = new THREE.Clock();
+      let isSpinning = true;
+      let spinSpeed = Number(speedRange.value);
+
+      speedRange.addEventListener('input', () => {
+        spinSpeed = Number(speedRange.value);
+        speedValue.textContent = spinSpeed.toFixed(1);
+      });
+
+      toggleSpinButton.addEventListener('click', () => {
+        isSpinning = !isSpinning;
+        toggleSpinButton.textContent = isSpinning ? 'Pause Spin' : 'Resume Spin';
+      });
+
+      resetViewButton.addEventListener('click', () => {
+        controls.reset();
+      });
+
+      function animate() {
+        const delta = clock.getDelta();
+
+        if (isSpinning) {
+          spinner.rotation.z += spinSpeed * delta;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
